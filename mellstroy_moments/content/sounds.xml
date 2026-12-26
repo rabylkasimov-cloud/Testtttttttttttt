@@ -1,0 +1,14 @@
+<sounds root="sfx/">
+    <sound name="MellMoments OMG">
+        <sample weight="1" path="mellstroy/omg.wav" />
+    </sound>
+    <sound name="MellMoments BAM">
+        <sample weight="1" path="mellstroy/bam.wav" />
+    </sound>
+    <sound name="MellMoments BRAVO">
+        <sample weight="1" path="mellstroy/bravo.wav" />
+    </sound>
+    <sound name="MellMoments AM">
+        <sample weight="1" path="mellstroy/am.wav" />
+    </sound>
+</sounds>
