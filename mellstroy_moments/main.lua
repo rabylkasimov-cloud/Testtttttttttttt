@@ -140,18 +140,19 @@ local function scanItems()
 	if found then request(OMG) end
 end
 ---------------------------------------------------------------
--- БЭМ БЭМ БЭМ: подобран любой предмет
+-- БЭМ БЭМ БЭМ: подобран любой предмет, кроме награды в комнате босса
 ---------------------------------------------------------------
 local held = {}
 
 local function checkPickups()
+	local inBossRoom = game:GetRoom():GetType() == RoomType.ROOM_BOSS
 	for i = 0, game:GetNumPlayers() - 1 do
 		local item = Isaac.GetPlayer(i).QueuedItem.Item
 		local id = nil
 		if item and item.Type ~= ItemType.ITEM_TRINKET and item.Type ~= ItemType.ITEM_NULL then id = item.ID end
 		if id and held[i] ~= id then
 			seen[id] = true
-			request(BAM, i)
+			if not inBossRoom then request(BAM, i) end
 		end
 		held[i] = id
 	end
