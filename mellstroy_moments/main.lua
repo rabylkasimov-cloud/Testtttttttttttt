@@ -65,6 +65,26 @@ local function request(clip, playerIndex)
 	start(clip, playerIndex)
 end
 
+local function playerIndexOf(player)
+	local hash = GetPtrHash(player)
+	for i = 0, game:GetNumPlayers() - 1 do
+		if GetPtrHash(Isaac.GetPlayer(i)) == hash then return i end
+	end
+	return nil
+end
+
+local function drawOver(player, clip, frame)
+	local size = math.max(1, math.abs(player.SpriteScale.X), math.abs(player.SpriteScale.Y))
+	if player.CanFly then size = size * FLY_SCALE end
+	local k = SIZE / FRAME_PX * size
+	local pos = Isaac.WorldToScreen(player.Position + player.PositionOffset)
+	clip.sprite.Scale = Vector(k, k)
+	clip.sprite:SetFrame("Play", frame)
+	clip.sprite:Render(pos + Vector(0, FOOT_OFFSET * size), Vector(0, 0), Vector(0, 0))
+end
+
+-- Рисуем поверх персонажа. Костюмы и спрайты игрока не трогаем,
+-- поэтому моды на внешность не конфликтуют.
 mod:AddCallback(ModCallbacks.MC_POST_RENDER, function()
 	if playing and Isaac.GetTime() - playing.start >= playing.clip.ms then
 		stop()
@@ -74,83 +94,51 @@ mod:AddCallback(ModCallbacks.MC_POST_RENDER, function()
 			start(clip)
 		end
 	end
-end)
-
-local function playerIndexOf(player)
-	local hash = GetPtrHash(player)
-	for i = 0, game:GetNumPlayers() - 1 do
-		if GetPtrHash(Isaac.GetPlayer(i)) == hash then return i end
-	end
-	return nil
-end
-
--- Рисуем поверх персонажа. Костюмы и спрайты игрока не трогаем,
--- поэтому моды на внешность не конфликтуют.
-local RENDER_WATER_REFLECT = 5
-mod:AddCallback(ModCallbacks.MC_POST_PLAYER_RENDER, function(_, player, offset)
 	if not playing then return end
-	if game:GetRoom():GetRenderMode() == RENDER_WATER_REFLECT then return end
-	if playing.player and playerIndexOf(player) ~= playing.player then return end
 
 	local clip = playing.clip
 	local frame = math.floor((Isaac.GetTime() - playing.start) * FPS / 1000)
 	frame = math.max(0, math.min(frame, clip.frames - 1))
-
-	local size = math.max(1, math.abs(player.SpriteScale.X), math.abs(player.SpriteScale.Y))
-	if player.CanFly then size = size * FLY_SCALE end
-	local k = SIZE / FRAME_PX * size
-
-	local pos = Isaac.WorldToRenderPosition(player.Position + player.PositionOffset) + offset
-	clip.sprite.Scale = Vector(k, k)
-	clip.sprite:SetFrame("Play", frame)
-	clip.sprite:Render(pos + Vector(0, FOOT_OFFSET * size), Vector(0, 0), Vector(0, 0))
+	for i = 0, game:GetNumPlayers() - 1 do
+		if playing.player == nil or playing.player == i then
+			drawOver(Isaac.GetPlayer(i), clip, frame)
+		end
+	end
 end)
-
 ---------------------------------------------------------------
 -- ОУ МАЙ ГАД: предмет 4 качества, замеченный впервые за забег
 ---------------------------------------------------------------
 local seen = {}
 
-local questionMark = Sprite()
-questionMark:Load("gfx/005.100_collectible.anm2", true)
-questionMark:ReplaceSpritesheet(1, "gfx/items/collectibles/questionmark.png")
-questionMark:LoadGraphics()
+-- В Afterbirth+ у предметов нет качества, поэтому берём список
+-- предметов 4 качества из Repentance (items_metadata.xml, 1.7.9b)
+local TIER4 = {}
+for _, id in ipairs({ 4, 12, 52, 105, 108, 114, 118, 149, 168, 169, 182, 223, 232, 245,
+	292, 313, 331, 360, 395, 415, 441, 477, 489, 531, 550, 551, 552 }) do
+	TIER4[id] = true
+end
 
--- Предмет под знаком вопроса не выдаём (способ проверки как в POG for Good Items)
-local function isHidden(pickup)
-	if game:GetLevel():GetCurses() & LevelCurse.CURSE_OF_BLIND ~= 0 then return true end
-	local sprite = pickup:GetSprite()
-	local anim = sprite:GetAnimation()
-	if anim ~= "Idle" and anim ~= "ShopIdle" then return false end
-	questionMark:SetFrame(anim, sprite:GetFrame())
-	local zero = Vector(0, 0)
-	for x = -3, 3, 3 do
-		for y = -70, 0, 2 do
-			local p = Vector(x, y)
-			local a = questionMark:GetTexel(p, zero, 1, 1)
-			local b = sprite:GetTexel(p, zero, 1, 1)
-			if a.Red ~= b.Red or a.Green ~= b.Green or a.Blue ~= b.Blue then return false end
-		end
-	end
-	return true
+local function isTier4(id)
+	local item = Isaac.GetItemConfig():GetCollectible(id)
+	if not item then return false end
+	local quality = item.Quality
+	if quality == nil then return TIER4[id] == true end
+	return quality >= 4
 end
 
 local function scanItems()
-	local config = Isaac.GetItemConfig()
+	-- Проклятие слепоты: не выдаём, что под знаком вопроса
+	if game:GetLevel():GetCurses() & LevelCurse.CURSE_OF_BLIND ~= 0 then return end
 	local found = false
-	for _, pickup in ipairs(Isaac.FindByType(EntityType.ENTITY_PICKUP, PickupVariant.PICKUP_COLLECTIBLE)) do
+	for _, pickup in ipairs(Isaac.FindByType(EntityType.ENTITY_PICKUP, PickupVariant.PICKUP_COLLECTIBLE, -1, false, false)) do
 		local id = pickup.SubType
-		if id ~= 0 and not seen[id] then
-			local item = config:GetCollectible(id)
-			if item and (item.Quality or 0) >= 4 and not isHidden(pickup) then
-				seen[id] = true
-				found = true
-			end
+		if id ~= 0 and not seen[id] and isTier4(id) then
+			seen[id] = true
+			found = true
 		end
 	end
 	if found then request(OMG) end
 end
-
 ---------------------------------------------------------------
 -- БЭМ БЭМ БЭМ: подобран любой предмет
 ---------------------------------------------------------------
