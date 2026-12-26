@@ -6,16 +6,16 @@ local sfx = SFXManager()
 ---------------------------------------------------------------
 -- Настройки (можно менять)
 ---------------------------------------------------------------
-local SIZE = 48         -- сторона квадрата в игровых пикселях (Айзек примерно 32x40)
-local FLY_SCALE = 1.25  -- летающие персонажи шире из-за крыльев
+local SIZE = 34         -- сторона квадрата в игровых пикселях (сам Айзек 28x33)
+local FLY_SCALE = 1.0   -- больше 1.0: квадрат крупнее у летающих, чтобы закрыть крылья
 local VOLUME = 1.0      -- громкость клипов (умножается на громкость звуков игры)
 
 ---------------------------------------------------------------
 -- Клипы
 ---------------------------------------------------------------
 local FPS = 15
-local FRAME_PX = 96
-local FOOT_OFFSET = 6
+local FRAME_PX = 68
+local FOOT_OFFSET = 2
 
 local function newClip(file, soundName, seconds, frames)
 	local sprite = Sprite()
@@ -30,7 +30,7 @@ local function newClip(file, soundName, seconds, frames)
 end
 
 local OMG = newClip("omg", "MellMoments OMG", 1.60, 24)
-local BAM = newClip("bam", "MellMoments BAM", 8.36, 125)
+local BAM = newClip("bam", "MellMoments BAM", 3.84, 58)
 local BRAVO = newClip("bravo", "MellMoments BRAVO", 5.70, 85)
 local AM = newClip("am", "MellMoments AM", 0.45, 6)
 
